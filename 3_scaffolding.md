@@ -1,0 +1,52 @@
+# 3. Hi-C scaffolding
+
+Stages:
+1. Benchmark bwa-mem2 and bwa-mem3 on a subset of Hi-C read pairs.
+2. Map all Hi-C reads to each hifiasm haplotype (hap1, hap2) with the chosen aligner.
+
+Hi-C mates come from two distant loci, so `3a_map_hic.sh` maps with `-5SP`:
+`-S` skips mate rescue, `-P` skips pairing, and `-5` keeps the 5' piece of reads that
+span a ligation junction as the primary alignment. It then removes duplicates with
+`samtools fixmate -m | sort | markdup -r` and sorts the BAM by read name for YaHS.
+
+## 0. Set up environment
+```
+PROJDIR=/data/Wilson_Lab/projects/Group_Genome_Assembly/Hemicordylus_capensis/
+SCRIPTDIR=${PROJDIR}/scripts/Hemicordylus_capensis_genome
+source myconda
+mamba activate hic_env
+cd $SCRIPTDIR && git pull
+WORK=${PROJDIR}/analyses/hic_mapping
+mkdir -p ${WORK}
+cd ${WORK}
+
+# Prefix used by 2a_run_hifi.sh; find it with:
+#   ls ${PROJDIR}/analyses/hifiasm/*.asm.hic.hap*.p_ctg.fa
+HIFIASM_PREFIX=${PROJDIR}/analyses/hifiasm/Hemicordylus_capensis_MM-DD-YY
+```
+
+## 1. Benchmark bwa-mem2 vs bwa-mem3 (20 million read pairs)
+```
+bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem2 ${HIFIASM_PREFIX} \
+    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
+    ${WORK} hic_env 20000000
+
+bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${HIFIASM_PREFIX} \
+    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
+    ${WORK} hic_env 20000000
+
+# Combine the per-run summaries
+head -n 1 ${WORK}/bwa-mem2/hap1.bwa-mem2.sub20000000.summary.tsv > ${WORK}/hic_mapping_benchmark.tsv
+tail -q -n +2 ${WORK}/bwa-mem*/*.sub20000000.summary.tsv >> ${WORK}/hic_mapping_benchmark.tsv
+column -t ${WORK}/hic_mapping_benchmark.tsv
+
+# Index build times (seconds)
+cat ${WORK}/bwa-mem*/index/*.index.done
+```
+
+## 2. Map all Hi-C reads
+```
+bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${HIFIASM_PREFIX} \
+    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
+    ${WORK} hic_env
+```

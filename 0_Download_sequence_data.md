@@ -41,6 +41,8 @@ SRR22311021
 SRR22311022
 EOF
 ```
+## Download files
+```
 chmod +x ${SCRIPTDIR}/0a_download_sra.sh
 
 mkdir -p ${PROJDIR}/data/assembly/HiFi_reads ${PROJDIR}/data/assembly/HiC_reads ${PROJDIR}/data/annotation/
@@ -49,5 +51,26 @@ ${SCRIPTDIR}/0a_download_sra.sh ${PROJDIR}/reference_lists/HiFi_Accessions.txt $
 ${SCRIPTDIR}/0a_download_sra.sh ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads
 
 ${SCRIPTDIR}/0a_download_sra.sh ${PROJDIR}/reference_lists/RNA_Accessions.txt ${PROJDIR}/data/annotation/
+```
+## bgzip all raw files
+```
+# HiFi
+cd "${PROJDIR}/data/assembly/HiFi_reads"
+while read -r f; do
+    echo "bgzipping ${f}"
+    sbatch --job-name="bgzip_${f}" \
+           --cpus-per-task=8 \
+           --time=04:00:00 \
+           --wrap="bgzip -@ 8 ${f}_out/${f}.fastq"
+done < "${PROJDIR}/reference_lists/HiFi_Accessions.txt"
 
+# HiC
+cd ${PROJDIR}/data/assembly/HiC_reads
+while read -r f; do
+    echo "bgzipping ${f}"
+    sbatch --job-name="bgzip_${f}" \
+           --cpus-per-task=8 \
+           --time=04:00:00 \
+           --wrap="bgzip -@ 8 ${f}_out/${f}.fastq"
+done < "${PROJDIR}/reference_lists/HiC_Accessions.txt"
 ```
