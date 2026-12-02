@@ -68,3 +68,36 @@ for hap in hap1 hap2; do
         ${WORK}/bwa-mem3/${hap}.bwa-mem3.hic.bam
 done
 ```
+Rename and index scaffolds
+```
+sed 's/^>\(\S*\).*/>\1_hap1/' hap1_scaffolds_final.fa >  hap1_hap2_scaffolds.fa
+sed 's/^>\(\S*\).*/>\1_hap2/' hap2_scaffolds_final.fa >> hap1_hap2_scaffolds.fa
+samtools faidx hap1_hap2_scaffolds.fa
+```
+## 4. Map all Hi-C reads to scaffolds
+```
+# for dual curation
+bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${PROJDIR}/analyses/hic_mapping/yahs/hap1_hap2_scaffolds.fa \
+    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
+    ${WORK} hic_env
+
+# for single curation
+bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${PROJDIR}/analyses/hic_mapping/yahs/hap1_scaffolds_final.fa \
+    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
+    ${WORK} hic_env
+
+bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${PROJDIR}/analyses/hic_mapping/yahs/hap2_scaffolds_final.fa \
+    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
+    ${WORK} hic_env
+```
+## 5. Generate pretext files
+```
+# A. dual curation
+bash ${SCRIPTDIR}/4a_pretext_map.sh ${CURATION}/dual hic_env \
+    ${WORK}/bwa-mem3/hap1_hap2_scaffolds.bwa-mem3.hic.bam
+
+# B. separate curation
+bash ${SCRIPTDIR}/4a_pretext_map.sh ${CURATION}/separate hic_env \
+    ${WORK}/bwa-mem3/hap1_scaffolds_final.bwa-mem3.hic.bam \
+    ${WORK}/bwa-mem3/hap2_scaffolds_final.bwa-mem3.hic.bam
+```
