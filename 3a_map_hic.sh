@@ -9,18 +9,21 @@
 set -euo pipefail
 
 if [[ $# -lt 5 || $# -gt 7 ]]; then
-    echo "Usage: bash $0 ALIGNER HIFIASM_PREFIX HIC_ACCESSIONS HIC_READS_DIR OUTPUT_DIR [CONDA_ENV] [MAX_PAIRS]" >&2
+    echo "Usage: bash $0 ALIGNER ASSEMBLY HIC_ACCESSIONS HIC_READS_DIR OUTPUT_DIR [CONDA_ENV] [MAX_PAIRS]" >&2
     echo "  ALIGNER is bwa-mem2 or bwa-mem3." >&2
-    echo "  HIFIASM_PREFIX is the path and prefix given to 2a_run_hifi.sh, e.g." >&2
-    echo "    analyses/hifiasm/Hemicordylus_capensis_11-09-26; reads are mapped to" >&2
-    echo "    <prefix>.asm.hic.hap1.p_ctg.fa and <prefix>.asm.hic.hap2.p_ctg.fa (one array task each)." >&2
+    echo "  ASSEMBLY is either:" >&2
+    echo "    - the hifiasm path and prefix given to 2a_run_hifi.sh, e.g." >&2
+    echo "      analyses/hifiasm/Hemicordylus_capensis_11-09-26; reads are mapped to" >&2
+    echo "      <prefix>.asm.hic.hap1.p_ctg.fa and <prefix>.asm.hic.hap2.p_ctg.fa (one array task each); or" >&2
+    echo "    - an uncompressed FASTA file, e.g. combined hap1 + hap2 scaffolds (one array task," >&2
+    echo "      outputs named after the file: hap1_hap2_scaffolds.fa -> hap1_hap2_scaffolds.<aligner>.hic.bam)." >&2
     echo "  CONDA_ENV defaults to the env active at submission (\$CONDA_DEFAULT_ENV)." >&2
     echo "  MAX_PAIRS maps only the first N read pairs, for benchmarking (default 0 = all)." >&2
     exit 1
 fi
 
 aligner=$1
-hifiasm_prefix=${2%.asm}
+assembly=$2
 hic_accession_file=$(realpath "$3")
 hic_reads_dir=$(realpath "$4")
 mkdir -p "$5"
@@ -51,17 +54,31 @@ esac
     exit 1
 }
 
-# Haplotype-resolved contigs written by 2a_run_hifi.sh (hifiasm in Hi-C mode).
-haps=( hap1 hap2 )
-hap_fastas=()
-for hap in "${haps[@]}"; do
-    fa="${hifiasm_prefix}.asm.hic.${hap}.p_ctg.fa"
-    [[ -s "$fa" ]] || {
-        echo "Haplotype FASTA not found: $fa" >&2
+if [[ -f "$assembly" ]]; then
+    # A single FASTA file: one array task, outputs named after the file.
+    [[ -s "$assembly" && $assembly != *.gz ]] || {
+        echo "ASSEMBLY FASTA must be a non-empty, uncompressed file: $assembly" >&2
         exit 1
     }
-    hap_fastas+=( "$(realpath "$fa")" )
-done
+    assembly=$(realpath "$assembly")
+    fasta_name=$(basename "$assembly")
+    haps=( "${fasta_name%.*}" )
+    hap_fastas=( "$assembly" )
+else
+    # Haplotype-resolved contigs written by 2a_run_hifi.sh (hifiasm in Hi-C mode).
+    assembly=${assembly%.asm}
+    haps=( hap1 hap2 )
+    hap_fastas=()
+    for hap in "${haps[@]}"; do
+        fa="${assembly}.asm.hic.${hap}.p_ctg.fa"
+        [[ -s "$fa" ]] || {
+            echo "Haplotype FASTA not found: $fa" >&2
+            echo "(ASSEMBLY is neither an existing FASTA file nor a hifiasm prefix with hap1/hap2 output.)" >&2
+            exit 1
+        }
+        hap_fastas+=( "$(realpath "$fa")" )
+    done
+fi
 
 # Ignore blank lines and lines beginning with #.
 mapfile -t hic_runs < <(
@@ -108,7 +125,7 @@ if [[ -z ${SLURM_ARRAY_TASK_ID:-} ]]; then
         exit 1
     fi
 
-    echo "Haplotypes:"
+    echo "Assembly FASTA(s):"
     printf '  %s\n' "${hap_fastas[@]}"
     echo "Hi-C input (${#hic_runs[@]} run(s)):"
     printf '  %s\n' "${hic_r1[@]}" "${hic_r2[@]}"
@@ -123,7 +140,7 @@ if [[ -z ${SLURM_ARRAY_TASK_ID:-} ]]; then
         --job-name="hic_${aligner}" \
         --output="$output_dir/logs/%x_%A_%a.out" \
         --error="$output_dir/logs/%x_%A_%a.err" \
-        "$script_path" "$aligner" "$hifiasm_prefix" "$hic_accession_file" \
+        "$script_path" "$aligner" "$assembly" "$hic_accession_file" \
         "$hic_reads_dir" "$output_dir" "$conda_env" "$max_pairs"
     exit
 fi
@@ -170,7 +187,8 @@ idx="$idx_dir/${hap}.fa"
 ln -sfn "$hap_fasta" "$idx"
 (
     flock 9
-    if [[ ! -f "${idx}.index.done" ]]; then
+    # Rebuild if there is no finished index, or the FASTA has changed since it was built.
+    if [[ ! -f "${idx}.index.done" || "$hap_fasta" -nt "${idx}.index.done" ]]; then
         echo "Indexing $hap_fasta with $aligner"
         SECONDS=0
         "$aligner" index "$idx"

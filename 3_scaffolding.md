@@ -53,3 +53,18 @@ bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${HIFIASM_PREFIX} \
     ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
     ${WORK} hic_env
 ```
+## 3. Run YaHS
+```
+sinteractive --cpus-per-task=4 --mem=64g 
+
+mamba activate hic_env
+yahs --version     # check it's installed (it was in the hic_env create line)
+
+mkdir -p ${WORK}/yahs && cd ${WORK}/yahs
+
+for hap in hap1 hap2; do
+    yahs -q 10 -o ${hap} \
+        ${WORK}/bwa-mem3/index/${hap}.fa \
+        ${WORK}/bwa-mem3/${hap}.bwa-mem3.hic.bam
+done
+```
