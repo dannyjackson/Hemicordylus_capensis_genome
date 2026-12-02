@@ -42,6 +42,9 @@ column -t ${WORK}/hic_mapping_benchmark.tsv
 
 # Index build times (seconds)
 cat ${WORK}/bwa-mem*/index/*.index.done
+
+## 3. Compare the output of bwa-mem2 with bwa-mem3
+bash ${SCRIPTDIR}/3b_compare_hic_mapping.sh ${WORK} ${WORK}/compare hic_env 20000000
 ```
 
 ## 2. Map all Hi-C reads
@@ -49,8 +52,4 @@ cat ${WORK}/bwa-mem*/index/*.index.done
 bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${HIFIASM_PREFIX} \
     ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
     ${WORK} hic_env
-```
-## 3. Compare the output of bwa-mem2 with bwa-mem3
-```
-bash ${SCRIPTDIR}/3b_compare_hic_mapping.sh ${WORK} ${WORK}/compare hic_env 20000000
 ```

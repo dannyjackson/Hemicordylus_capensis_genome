@@ -285,7 +285,7 @@ for hap in "${haps[@]}"; do
     {
         printf 'contig1\tcontig2\t%s_links\t%s_links\tdifference\n' "$aligner_a" "$aligner_b"
         awk -F'\t' 'NR > 1 && $1 != $2 { d = $4 - $3; print $0 "\t" d "\t" (d < 0 ? -d : d) }' "$links" \
-            | sort -t $'\t' -k6,6nr | head -n 50 | cut -f1-5
+            | sort -t $'\t' -k6,6nr | awk 'NR <= 50' | cut -f1-5   # not head: it would kill sort (SIGPIPE) under pipefail
     } > "${prefix}.contig_links.top_differences.tsv"
 
     echo "Wrote $links"
