@@ -22,7 +22,7 @@ cd ${WORK}
 
 # Prefix used by 2a_run_hifi.sh; find it with:
 #   ls ${PROJDIR}/analyses/hifiasm/*.asm.hic.hap*.p_ctg.fa
-HIFIASM_PREFIX=${PROJDIR}/analyses/hifiasm/Hemicordylus_capensis_MM-DD-YY
+HIFIASM_PREFIX=${PROJDIR}/analyses/hifiasm/Hemicordylus_capensis_11-09-26
 ```
 
 ## 1. Benchmark bwa-mem2 vs bwa-mem3 (20 million read pairs)
@@ -49,4 +49,8 @@ cat ${WORK}/bwa-mem*/index/*.index.done
 bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${HIFIASM_PREFIX} \
     ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
     ${WORK} hic_env
+```
+## 3. Compare the output of bwa-mem2 with bwa-mem3
+```
+bash ${SCRIPTDIR}/3b_compare_hic_mapping.sh ${WORK} ${WORK}/compare hic_env 20000000
 ```

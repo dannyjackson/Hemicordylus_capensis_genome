@@ -15,4 +15,11 @@ source myconda
 mamba create -n hifi_env hifiasm fastqc multiqc gfatools assembly-stats seqkit seqtk tidk samtools bamtools compleasm ncbi-datasets-cli snakemake
 mamba install -n hifi_env -c conda-forge -c bioconda kmer-jellyfish genomescope2
 mamba install -n hifi_env -c conda-forge -c bioconda bbmap
+
+mamba create -n hic_env -c conda-forge -c bioconda bwa-mem2 bwa-mem3 samtools yahs
 ```
+# Run at the start of every session
+```
+PROJDIR=/data/Wilson_Lab/projects/Group_Genome_Assembly/Hemicordylus_capensis/
+SCRIPTDIR=${PROJDIR}/scripts/Hemicordylus_capensis_genome
+cd ${SCRIPTDIR} && git pull && cd ${PROJDIR}
