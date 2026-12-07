@@ -17,6 +17,8 @@ mamba install -n hifi_env -c conda-forge -c bioconda kmer-jellyfish genomescope2
 mamba install -n hifi_env -c conda-forge -c bioconda bbmap
 
 mamba create -n hic_env -c conda-forge -c bioconda bwa-mem2 bwa-mem3 samtools yahs
+mamba install -n hic_env -c conda-forge -c bioconda pretextmap pretextgraph
+
 ```
 # Run at the start of every session
 ```

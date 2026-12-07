@@ -19,6 +19,8 @@ cd $SCRIPTDIR && git pull
 WORK=${PROJDIR}/analyses/hic_mapping
 YAHS=${WORK}/yahs
 CURATION=${PROJDIR}/analyses/curation
+HIC_ACC=${PROJDIR}/reference_lists/HiC_Accessions.txt
+HIC_READS=${PROJDIR}/data/assembly/HiC_reads
 mkdir -p ${CURATION}/dual ${CURATION}/separate
 
 # once: PretextMap and PretextGraph
@@ -51,33 +53,28 @@ sed 's/^>\(\S*\).*/>\1_hap2/' hap2_scaffolds_final.fa >> hap1_hap2_scaffolds.fa
 ## 3. Map Hi-C reads to the scaffolds
 ```
 # A. dual curation
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${YAHS}/hap1_hap2_scaffolds.fa \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env
+sbatch ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${YAHS}/hap1_hap2_scaffolds.fa hap1_hap2_scaffolds \
+    ${HIC_ACC} ${HIC_READS} ${WORK}
 
 # B. separate curation
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${YAHS}/hap1_scaffolds_final.fa \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env
-
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${YAHS}/hap2_scaffolds_final.fa \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env
+for hap in hap1 hap2; do
+    sbatch ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${YAHS}/${hap}_scaffolds_final.fa ${hap}_scaffolds_final \
+        ${HIC_ACC} ${HIC_READS} ${WORK}
+done
 ```
 
 ## 4. Make Pretext contact maps
-One map per BAM at MAPQ 0 and MAPQ 10 (set `PRETEXT_MAPQS` to change).
+One map per BAM at MAPQ 0 and MAPQ 10.
 In the combined map, reads in regions where hap1 and hap2 are identical have MAPQ 0,
 so the MAPQ 0 map is the one that shows contacts between homologous chromosomes.
 ```
 # A. dual curation
-bash ${SCRIPTDIR}/4a_pretext_map.sh ${CURATION}/dual hic_env \
-    ${WORK}/bwa-mem3/hap1_hap2_scaffolds.bwa-mem3.hic.bam
+sbatch ${SCRIPTDIR}/4a_pretext_map.sh ${WORK}/bwa-mem3/hap1_hap2_scaffolds.bwa-mem3.hic.bam ${CURATION}/dual
 
 # B. separate curation
-bash ${SCRIPTDIR}/4a_pretext_map.sh ${CURATION}/separate hic_env \
-    ${WORK}/bwa-mem3/hap1_scaffolds_final.bwa-mem3.hic.bam \
-    ${WORK}/bwa-mem3/hap2_scaffolds_final.bwa-mem3.hic.bam
+for hap in hap1 hap2; do
+    sbatch ${SCRIPTDIR}/4a_pretext_map.sh ${WORK}/bwa-mem3/${hap}_scaffolds_final.bwa-mem3.hic.bam ${CURATION}/separate
+done
 ```
 Outputs: `<name>.bwa-mem3.mapq0.pretext` and `<name>.bwa-mem3.mapq10.pretext`.
 

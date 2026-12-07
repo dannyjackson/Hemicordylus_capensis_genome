@@ -23,35 +23,33 @@ cd ${WORK}
 # Prefix used by 2a_run_hifi.sh; find it with:
 #   ls ${PROJDIR}/analyses/hifiasm/*.asm.hic.hap*.p_ctg.fa
 HIFIASM_PREFIX=${PROJDIR}/analyses/hifiasm/Hemicordylus_capensis_11-09-26
+HIC_ACC=${PROJDIR}/reference_lists/HiC_Accessions.txt
+HIC_READS=${PROJDIR}/data/assembly/HiC_reads
 ```
 
 ## 1. Benchmark bwa-mem2 vs bwa-mem3 (20 million read pairs)
 ```
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem2 ${HIFIASM_PREFIX} \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env 20000000
+for aligner in bwa-mem2 bwa-mem3; do
+    for hap in hap1 hap2; do
+        sbatch ${SCRIPTDIR}/3a_map_hic.sh ${aligner} ${HIFIASM_PREFIX}.asm.hic.${hap}.p_ctg.fa ${hap} \
+            ${HIC_ACC} ${HIC_READS} ${WORK} 20000000
+    done
+done
 
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${HIFIASM_PREFIX} \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env 20000000
+# Index build times and peak memory
+grep -E "Elapsed|Maximum resident" ${WORK}/bwa-mem*/index/*.index_time.txt
 
-# Combine the per-run summaries
-head -n 1 ${WORK}/bwa-mem2/hap1.bwa-mem2.sub20000000.summary.tsv > ${WORK}/hic_mapping_benchmark.tsv
-tail -q -n +2 ${WORK}/bwa-mem*/*.sub20000000.summary.tsv >> ${WORK}/hic_mapping_benchmark.tsv
-column -t ${WORK}/hic_mapping_benchmark.tsv
-
-# Index build times (seconds)
-cat ${WORK}/bwa-mem*/index/*.index.done
-
-## 3. Compare the output of bwa-mem2 with bwa-mem3
-bash ${SCRIPTDIR}/3b_compare_hic_mapping.sh ${WORK} ${WORK}/compare hic_env 20000000
+# Compare the output of bwa-mem2 with bwa-mem3 (time, memory, duplicates, read placement)
+sbatch ${SCRIPTDIR}/3b_compare_hic_mapping.sh ${WORK} ${WORK}/compare 20000000
+cat ${WORK}/compare/hap*.sub20000000.compare.txt
 ```
 
 ## 2. Map all Hi-C reads
 ```
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${HIFIASM_PREFIX} \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env
+for hap in hap1 hap2; do
+    sbatch ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${HIFIASM_PREFIX}.asm.hic.${hap}.p_ctg.fa ${hap} \
+        ${HIC_ACC} ${HIC_READS} ${WORK}
+done
 ```
 ## 3. Run YaHS
 ```
@@ -76,28 +74,27 @@ samtools faidx hap1_hap2_scaffolds.fa
 ```
 ## 4. Map all Hi-C reads to scaffolds
 ```
+YAHS=${WORK}/yahs
+
 # for dual curation
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${PROJDIR}/analyses/hic_mapping/yahs/hap1_hap2_scaffolds.fa \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env
+sbatch ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${YAHS}/hap1_hap2_scaffolds.fa hap1_hap2_scaffolds \
+    ${HIC_ACC} ${HIC_READS} ${WORK}
 
 # for single curation
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${PROJDIR}/analyses/hic_mapping/yahs/hap1_scaffolds_final.fa \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env
-
-bash ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${PROJDIR}/analyses/hic_mapping/yahs/hap2_scaffolds_final.fa \
-    ${PROJDIR}/reference_lists/HiC_Accessions.txt ${PROJDIR}/data/assembly/HiC_reads \
-    ${WORK} hic_env
+for hap in hap1 hap2; do
+    sbatch ${SCRIPTDIR}/3a_map_hic.sh bwa-mem3 ${YAHS}/${hap}_scaffolds_final.fa ${hap}_scaffolds_final \
+        ${HIC_ACC} ${HIC_READS} ${WORK}
+done
 ```
 ## 5. Generate pretext files
 ```
+CURATION=${PROJDIR}/analyses/curation
+
 # A. dual curation
-bash ${SCRIPTDIR}/4a_pretext_map.sh ${CURATION}/dual hic_env \
-    ${WORK}/bwa-mem3/hap1_hap2_scaffolds.bwa-mem3.hic.bam
+sbatch ${SCRIPTDIR}/4a_pretext_map.sh ${WORK}/bwa-mem3/hap1_hap2_scaffolds.bwa-mem3.hic.bam ${CURATION}/dual
 
 # B. separate curation
-bash ${SCRIPTDIR}/4a_pretext_map.sh ${CURATION}/separate hic_env \
-    ${WORK}/bwa-mem3/hap1_scaffolds_final.bwa-mem3.hic.bam \
-    ${WORK}/bwa-mem3/hap2_scaffolds_final.bwa-mem3.hic.bam
+for hap in hap1 hap2; do
+    sbatch ${SCRIPTDIR}/4a_pretext_map.sh ${WORK}/bwa-mem3/${hap}_scaffolds_final.bwa-mem3.hic.bam ${CURATION}/separate
+done
 ```
