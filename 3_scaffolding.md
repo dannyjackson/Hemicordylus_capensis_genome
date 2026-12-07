@@ -86,9 +86,29 @@ for hap in hap1 hap2; do
         ${HIC_ACC} ${HIC_READS} ${WORK}
 done
 ```
-## 5. Generate pretext files
+## 4b. Add contig-edge tracks
+The dual map's scaffold names carry the haplotype suffix from step 2, so pass the same suffix with each AGP.
 ```
 CURATION=${PROJDIR}/analyses/curation
+
+# A. dual curation
+for mapq in 0 10; do
+    bash ${SCRIPTDIR}/4b_pretext_tracks.sh ${CURATION}/dual/hap1_hap2_scaffolds.bwa-mem3.mapq${mapq}.pretext \
+        ${YAHS}/hap1_scaffolds_final.agp:_hap1 ${YAHS}/hap2_scaffolds_final.agp:_hap2
+done
+
+# B. separate curation
+for hap in hap1 hap2; do
+    for mapq in 0 10; do
+        bash ${SCRIPTDIR}/4b_pretext_tracks.sh ${CURATION}/separate/${hap}_scaffolds_final.bwa-mem3.mapq${mapq}.pretext \
+            ${YAHS}/${hap}_scaffolds_final.agp
+    done
+done
+```
+Outputs: `<name>.tracks.pretext`. Load these in PretextView instead of the plain maps.
+
+## 5. Generate pretext files
+```
 
 # A. dual curation
 sbatch ${SCRIPTDIR}/4a_pretext_map.sh ${WORK}/bwa-mem3/hap1_hap2_scaffolds.bwa-mem3.hic.bam ${CURATION}/dual

@@ -78,6 +78,13 @@ done
 ```
 Outputs: `<name>.bwa-mem3.mapq0.pretext` and `<name>.bwa-mem3.mapq10.pretext`.
 
+## 4b. Add contig-edge tracks
+```
+for mapq in 0 10; do
+    bash ${SCRIPTDIR}/4b_pretext_tracks.sh ${CURATION}/dual/hap1_hap2_scaffolds.bwa-mem3.mapq${mapq}.pretext \
+        ${YAHS}/hap1_scaffolds_final.agp:_hap1 ${YAHS}/hap2_scaffolds_final.agp:_hap2
+done
+```
 ## 5. Curate in PretextView
 - A. Load `${CURATION}/dual/hap1_hap2_scaffolds.bwa-mem3.mapq0.pretext`; pair homologous chromosomes
   (Pixel Sort), check the karyotype, then curate both haplotypes together.
