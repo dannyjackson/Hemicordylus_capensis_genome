@@ -53,18 +53,11 @@ done
 ```
 ## 3. Run YaHS
 ```
-sinteractive --cpus-per-task=4 --mem=64g 
-
-mamba activate hic_env
-yahs --version     # check it's installed (it was in the hic_env create line)
 
 mkdir -p ${WORK}/yahs && cd ${WORK}/yahs
 
-for hap in hap1 hap2; do
-    yahs -q 10 -o ${hap} \
-        ${WORK}/bwa-mem3/index/${hap}.fa \
-        ${WORK}/bwa-mem3/${hap}.bwa-mem3.hic.bam
-done
+sbatch ${SCRIPTDIR}/3c_yahs.sh ${WORK}
+
 ```
 Rename and index scaffolds
 ```
@@ -117,4 +110,59 @@ sbatch ${SCRIPTDIR}/4a_pretext_map.sh ${WORK}/bwa-mem3/hap1_hap2_scaffolds.bwa-m
 for hap in hap1 hap2; do
     sbatch ${SCRIPTDIR}/4a_pretext_map.sh ${WORK}/bwa-mem3/${hap}_scaffolds_final.bwa-mem3.hic.bam ${CURATION}/separate
 done
+```
+## alt 5. Generate pretext pre-yahs to compare
+```
+source myconda
+mamba activate hic_env
+
+PROJDIR=/data/Wilson_Lab/projects/Group_Genome_Assembly/Hemicordylus_capensis/
+SCRIPTDIR=${PROJDIR}/scripts/Hemicordylus_capensis_genome
+WORK=${PROJDIR}/analyses/hic_mapping
+
+for hap in hap1 hap2; 
+do 
+bash ${SCRIPTDIR}/4a_pretext_map.sh ${WORK}/bwa-mem3/${hap}.bwa-mem3.hic.bam ${PROJDIR}/analyses/curation/contigs; 
+done
+```
+## Download the file, upload to PretextViewAI, run pixel sort, export as "hap1.bwa-mem3.mapq0.pretext.pixelsort.agp"
+Check "format singletons" when exporting to ensure that orientation is maintained
+## Correct the AGP and build the fasta
+```
+WORK=/data/Wilson_Lab/projects/Group_Genome_Assembly/Hemicordylus_capensis/analyses/hic_mapping
+OUT=/data/Wilson_Lab/projects/Group_Genome_Assembly/Hemicordylus_capensis/analyses/curation/contigs
+cd ${OUT}
+
+# AGPCorrect is a single Python script in the PretextView repo (needs Biopython)
+git clone --depth 1 https://github.com/sanger-tol/PretextView ~/tools/PretextView
+
+python3 ~/tools/PretextView/AGPCorrect ${WORK}/bwa-mem3/index/hap1.fa \
+    ${OUT}/hap1.bwa-mem3.mapq0.pretext.pixelsort.agp > ${OUT}/hap1.bwa-mem3.mapq0.pretext.pixelsort.corrected.agp
+    
+which agp_to_fasta        # installed with YaHS
+agp_to_fasta -o ${PROJDIR}/analyses/curation/contigs/hap1.bwa-mem3.mapq0.pretext.pixelsort.fa ${PROJDIR}/analyses/curation/contigs/hap1.bwa-mem3.mapq0.pretext.pixelsort.corrected.agp ${WORK}/bwa-mem3/index/hap1.fa
+```
+## Compare
+```
+# YaHS uncut vs pixel sort
+cd ${OUT}
+# YaHS uncut vs Pixel Sort  (order first, scaffolds second -> YaHS scaffolds on x)
+cd ${OUT}
+mkdir -p comparisons
+python3 order_compare.py \
+    ${OUT}/hap1.bwa-mem3.mapq0.pretext.pixelsort.corrected.agp \
+    ${WORK}/yahs/hap1_scaffolds_final.agp \
+    --names pixel_sort yahs_uncut --out comparisons/hap1_pixelsort_vs_yahsuncut
+
+# YaHS uncut vs YaHS cut  (two scaffold AGPs -> agp_compare.py; first AGP goes on x)
+python3 agp_compare.py \
+    ${WORK}/yahs/hap1_scaffolds_final.agp \
+    ${WORK}/yahs/yahs_cut/hap1_scaffolds_final.agp \
+    --names yahs_uncut yahs_cut --out comparisons/hap1_yahsuncut_vs_yahscut
+
+# YaHS cut vs Pixel Sort
+python3 order_compare.py \
+    ${OUT}/hap1.bwa-mem3.mapq0.pretext.pixelsort.corrected.agp \
+    ${WORK}/yahs/yahs_cut/hap1_scaffolds_final.agp \
+    --names pixel_sort yahs_cut --out comparisons/hap1_pixelsort_vs_yahscut
 ```
